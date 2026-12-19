@@ -34,7 +34,10 @@ export const jsr = (): TegamiPlugin => ({
   publishPreflight({ pkg }) {
     if (!(pkg instanceof JsrPackage)) return
 
-    return { shouldPublish: pkg.publishable }
+    return {
+      shouldPublish: pkg.publishable,
+      wait: pkg.dependencies.map((name) => `jsr:${name}`),
+    }
   },
   publishTasks({ plan }) {
     return plan

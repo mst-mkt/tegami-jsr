@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tegami } from 'tegami'
 import { x } from 'tinyexec'
-import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
+import { assert, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { jsr } from '../src/index.ts'
 
 vi.mock('tinyexec', () => ({
@@ -177,5 +177,34 @@ describe('publishing', () => {
     const result = tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
 
     await expect(result).rejects.toThrow('Failed to publish @test/pkg@1.0.1')
+  })
+
+  test('waits for the dependencies listed in imports', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const dependency = { name: '@test/dependency', version: '1.0.0', exports: './mod.ts' }
+    const dependent = {
+      name: '@test/dependent',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/dependency': 'jsr:@test/dependency@^1.0.0' },
+    }
+    await mkdir(join(dir.path, 'packages/dependency'), { recursive: true })
+    await mkdir(join(dir.path, 'packages/dependent'), { recursive: true })
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writeFile(join(dir.path, 'packages/dependency/jsr.json'), JSON.stringify(dependency))
+    await writeFile(join(dir.path, 'packages/dependent/jsr.json'), JSON.stringify(dependent))
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "@test/dependency": patch\n  "@test/dependent": patch\n---\n\n### Test change\n',
+    )
+    const draft = await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+    await draft.apply()
+
+    const plan = await tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
+
+    assert(plan !== 'skipped')
+    const preflight = plan.packages.get('jsr:@test/dependent')?.preflight
+    expect(preflight?.wait).toEqual(['jsr:@test/dependency'])
   })
 })

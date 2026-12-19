@@ -71,3 +71,25 @@ describe('JsrPackage#setVersion', () => {
     )
   })
 })
+
+describe('JsrPackage#dependencies', () => {
+  test('excludes the package itself', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const config = {
+      name: '@test/pkg',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: {
+        '@test/pkg': 'jsr:@test/pkg@^1.0.0',
+        '@test/dependency': 'jsr:@test/dependency@^1.0.0',
+      },
+    }
+    await writeFile(join(dir.path, 'jsr.json'), JSON.stringify(config))
+    const pkg = await readJsrPackage(dir.path)
+    assert(pkg !== undefined)
+
+    const dependencies = pkg.dependencies
+
+    expect(dependencies).toEqual(['@test/dependency'])
+  })
+})

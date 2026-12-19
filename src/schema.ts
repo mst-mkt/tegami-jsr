@@ -3,6 +3,7 @@ export interface JsrConfig {
   version: string | undefined
   hasExports: boolean
   publish: boolean
+  importSpecifiers: string[]
   workspace: string[]
 }
 
@@ -30,6 +31,16 @@ const stringArray = (record: Record<string, unknown>, key: string, path: string)
   throw new Error(`Invalid "${key}" in ${path}: must be an array of strings`)
 }
 
+const stringValues = (record: Record<string, unknown>, key: string, path: string) => {
+  const value = record[key]
+  if (value == null) return []
+
+  const values = isRecord(value) ? Object.values(value) : undefined
+  if (isStringArray(values)) return values
+
+  throw new Error(`Invalid "${key}" in ${path}: must be an object of strings`)
+}
+
 const workspaceMembers = (
   record: Record<string, unknown>,
   key: string,
@@ -54,6 +65,7 @@ export const assertJsrConfig = (value: unknown, path: string) => {
     hasExports: value.exports != null,
     // https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L1985-L1987
     publish: value.publish !== false,
+    importSpecifiers: stringValues(value, 'imports', path),
     // https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L2457-L2476
     workspace: workspaceMembers(value, 'workspace', 'members', path),
   }
