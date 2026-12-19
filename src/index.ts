@@ -1,5 +1,5 @@
 import type { TegamiPlugin } from 'tegami'
-import { dependentsPolicy } from './dependency.ts'
+import { dependentsPolicy, updateImportRanges } from './dependency.ts'
 import { warnVersionMismatches } from './npm.ts'
 import { JsrPackage } from './package.ts'
 import { JsrPublishTask } from './publish.ts'
@@ -21,17 +21,21 @@ export const jsr = (): TegamiPlugin => ({
     draft.addPolicy(dependentsPolicy(this.graph))
   },
   async applyDraft(draft) {
-    const writes = this.graph.getPackages().map(async (pkg) => {
-      if (!(pkg instanceof JsrPackage)) return
+    const packages = this.graph.getPackages().filter((pkg) => pkg instanceof JsrPackage)
 
+    for (const pkg of packages) {
       const version = draft.getPackageDraft(pkg.id)?.bumpVersion(pkg)
-      if (version === undefined || version === pkg.version) return
+      if (version === undefined || version === pkg.version) continue
 
       pkg.setVersion(version)
-      await pkg.write()
-    })
+    }
 
-    await Promise.all(writes)
+    for (const pkg of packages) {
+      updateImportRanges(pkg, this.graph)
+    }
+
+    const modified = packages.filter((pkg) => pkg.modified)
+    await Promise.all(modified.map((pkg) => pkg.write()))
   },
   publishPreflight({ pkg }) {
     if (!(pkg instanceof JsrPackage)) return

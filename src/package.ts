@@ -1,17 +1,25 @@
 import { writeFile } from 'node:fs/promises'
 import { WorkspacePackage } from 'tegami'
-import { type JsrPackageFile, findConfigFile, isPackageFile, setConfigVersion } from './config.ts'
-import { jsrPackageName } from './specifier.ts'
+import {
+  type JsrPackageFile,
+  findConfigFile,
+  isPackageFile,
+  setConfigImport,
+  setConfigVersion,
+} from './config.ts'
+import { parseJsrSpecifier } from './specifier.ts'
 
 export class JsrPackage extends WorkspacePackage {
   readonly manager = 'jsr'
   readonly path: string
   readonly #file: JsrPackageFile
+  #savedText: string
 
   constructor(path: string, file: JsrPackageFile) {
     super()
     this.path = path
     this.#file = file
+    this.#savedText = file.text
   }
 
   get name() {
@@ -27,11 +35,16 @@ export class JsrPackage extends WorkspacePackage {
     return this.version !== undefined && this.#file.data.publish
   }
 
+  /** Entries of `imports` in the config file. */
+  get imports(): Readonly<Record<string, string>> {
+    return this.#file.data.imports
+  }
+
   /** JSR packages imported through `jsr:` specifiers in `imports`, except this package itself. */
   get dependencies() {
     const names = new Set(
-      this.#file.data.importSpecifiers
-        .map((specifier) => jsrPackageName(specifier))
+      Object.values(this.imports)
+        .map((specifier) => parseJsrSpecifier(specifier)?.name)
         .filter((name) => name !== undefined),
     )
     const self = new Set([this.name])
@@ -40,14 +53,26 @@ export class JsrPackage extends WorkspacePackage {
     return dependencies
   }
 
+  /** Whether the config file has changes that `write()` has not saved. */
+  get modified() {
+    return this.#file.text !== this.#savedText
+  }
+
   /** Set the version, keeping its comments and formatting. Call `write()` to save it. */
   setVersion(version: string) {
     this.#file.text = setConfigVersion(this.#file.text, version)
     this.#file.data.version = version
   }
 
+  /** Set an entry of `imports`, keeping its comments and formatting. Call `write()` to save it. */
+  setImport(key: string, specifier: string) {
+    this.#file.text = setConfigImport(this.#file.text, key, specifier)
+    this.#file.data.imports = { ...this.#file.data.imports, [key]: specifier }
+  }
+
   async write() {
     await writeFile(this.#file.path, this.#file.text)
+    this.#savedText = this.#file.text
   }
 }
 

@@ -67,6 +67,80 @@ describe('versioning', () => {
     expect(written).toBe(JSON.stringify({ ...dependent, version: '1.0.1' }))
   })
 
+  test.each([
+    ['^1.0.0', '^2.0.0'],
+    ['~1.0.0', '~2.0.0'],
+    ['1.0.0', '2.0.0'],
+    ['>=1.0.0 <2.0.0', '^2.0.0'],
+  ])('rewrites the import range %s to %s when it no longer matches', async (range, expected) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const dependency = { name: '@test/dependency', version: '1.0.0', exports: './mod.ts' }
+    const dependent = {
+      name: '@test/dependent',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/dependency': `jsr:@test/dependency@${range}` },
+    }
+    const dependentPath = join(dir.path, 'packages/dependent/jsr.json')
+    await mkdir(join(dir.path, 'packages/dependency'), { recursive: true })
+    await mkdir(join(dir.path, 'packages/dependent'), { recursive: true })
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writeFile(join(dir.path, 'packages/dependency/jsr.json'), JSON.stringify(dependency))
+    await writeFile(dependentPath, JSON.stringify(dependent))
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "@test/dependency": major\n---\n\n## Test change\n',
+    )
+
+    const draft = await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+    await draft.apply()
+
+    const written = await readFile(dependentPath, 'utf8')
+    expect(written).toBe(
+      JSON.stringify({
+        ...dependent,
+        version: '1.0.1',
+        imports: { '@test/dependency': `jsr:@test/dependency@${expected}` },
+      }),
+    )
+  })
+
+  test('rewrites the import range when the dependency becomes a prerelease', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const dependency = { name: '@test/dependency', version: '1.0.0', exports: './mod.ts' }
+    const dependent = {
+      name: '@test/dependent',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/dependency': 'jsr:@test/dependency@^1.0.0' },
+    }
+    const dependentPath = join(dir.path, 'packages/dependent/jsr.json')
+    await mkdir(join(dir.path, 'packages/dependency'), { recursive: true })
+    await mkdir(join(dir.path, 'packages/dependent'), { recursive: true })
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writeFile(join(dir.path, 'packages/dependency/jsr.json'), JSON.stringify(dependency))
+    await writeFile(dependentPath, JSON.stringify(dependent))
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "@test/dependency": minor\n---\n\n## Test change\n',
+    )
+    const packages = { '@test/dependency': { prerelease: 'beta' } }
+
+    const draft = await tegami({ cwd: dir.path, plugins: [jsr()], packages }).draft()
+    await draft.apply()
+
+    const written = await readFile(dependentPath, 'utf8')
+    expect(written).toBe(
+      JSON.stringify({
+        ...dependent,
+        version: '1.0.1',
+        imports: { '@test/dependency': 'jsr:@test/dependency@^1.1.0-beta.0' },
+      }),
+    )
+  })
+
   test('warns when the npm package in the same directory has a different version', async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
     await writeFile(join(dir.path, 'package.json'), '{ "name": "@test/pkg", "version": "2.0.0" }')

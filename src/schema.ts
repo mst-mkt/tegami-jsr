@@ -3,7 +3,7 @@ export interface JsrConfig {
   version: string | undefined
   hasExports: boolean
   publish: boolean
-  importSpecifiers: string[]
+  imports: Record<string, string>
   workspace: string[]
 }
 
@@ -13,6 +13,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
 
 const isStringArray = (value: unknown): value is string[] => {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+const isStringRecord = (value: unknown): value is Record<string, string> => {
+  return isRecord(value) && Object.values(value).every((item) => typeof item === 'string')
 }
 
 const optionalString = (record: Record<string, unknown>, key: string, path: string) => {
@@ -31,12 +35,10 @@ const stringArray = (record: Record<string, unknown>, key: string, path: string)
   throw new Error(`Invalid "${key}" in ${path}: must be an array of strings`)
 }
 
-const stringValues = (record: Record<string, unknown>, key: string, path: string) => {
+const stringRecord = (record: Record<string, unknown>, key: string, path: string) => {
   const value = record[key]
-  if (value == null) return []
-
-  const values = isRecord(value) ? Object.values(value) : undefined
-  if (isStringArray(values)) return values
+  if (value == null) return {}
+  if (isStringRecord(value)) return value
 
   throw new Error(`Invalid "${key}" in ${path}: must be an object of strings`)
 }
@@ -65,7 +67,7 @@ export const assertJsrConfig = (value: unknown, path: string) => {
     hasExports: value.exports != null,
     // https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L1985-L1987
     publish: value.publish !== false,
-    importSpecifiers: stringValues(value, 'imports', path),
+    imports: stringRecord(value, 'imports', path),
     // https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L2457-L2476
     workspace: workspaceMembers(value, 'workspace', 'members', path),
   }

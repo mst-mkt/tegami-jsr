@@ -101,3 +101,11 @@ export const setConfigVersion = (text: string, version: string) => {
 
   return applyEdits(text, edits)
 }
+
+export const setConfigImport = (text: string, key: string, specifier: string) => {
+  const edits = modify(text, ['imports', key], specifier, {
+    formattingOptions: detectFormatting(text),
+  })
+
+  return applyEdits(text, edits)
+}
