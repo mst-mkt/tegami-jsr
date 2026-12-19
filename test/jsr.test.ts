@@ -38,6 +38,68 @@ describe('versioning', () => {
     expect(changedWritten).toBe(changed.replace('1.0.0', '1.1.0'))
     expect(unchangedWritten).toBe(unchanged)
   })
+
+  test('warns when the npm package in the same directory has a different version', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'package.json'), '{ "name": "@test/pkg", "version": "2.0.0" }')
+    await writeFile(
+      join(dir.path, 'jsr.json'),
+      '{ "name": "@test/pkg", "version": "1.0.0", "exports": "./mod.ts" }',
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+
+    expect(warn).toHaveBeenCalledWith(
+      '[tegami-jsr] @test/pkg: npm version 2.0.0 and JSR version 1.0.0 differ.',
+      expect.any(String),
+    )
+  })
+
+  test('does not warn when the npm package in the same directory has the same version', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'package.json'), '{ "name": "@test/pkg", "version": "1.0.0" }')
+    await writeFile(
+      join(dir.path, 'jsr.json'),
+      '{ "name": "@test/pkg", "version": "1.0.0", "exports": "./mod.ts" }',
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  test('does not warn when the JSR package has no version', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'package.json'), '{ "name": "@test/pkg", "version": "1.0.0" }')
+    await writeFile(join(dir.path, 'jsr.json'), '{ "name": "@test/pkg", "exports": "./mod.ts" }')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  test('does not compare with an npm package in another directory', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n')
+    await mkdir(join(dir.path, 'packages/npm'), { recursive: true })
+    await mkdir(join(dir.path, 'packages/jsr'), { recursive: true })
+    await writeFile(
+      join(dir.path, 'packages/npm/package.json'),
+      '{ "name": "@test/pkg", "version": "2.0.0" }',
+    )
+    await writeFile(
+      join(dir.path, 'packages/jsr/jsr.json'),
+      '{ "name": "@test/pkg", "version": "1.0.0", "exports": "./mod.ts" }',
+    )
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+
+    expect(warn).not.toHaveBeenCalled()
+  })
 })
 
 describe('publishing', () => {
