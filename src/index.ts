@@ -1,4 +1,5 @@
 import type { TegamiPlugin } from 'tegami'
+import { dependentsPolicy } from './dependency.ts'
 import { warnVersionMismatches } from './npm.ts'
 import { JsrPackage } from './package.ts'
 import { JsrPublishTask } from './publish.ts'
@@ -15,8 +16,9 @@ export const jsr = (): TegamiPlugin => ({
       this.graph.add(pkg)
     }
   },
-  initDraft() {
+  initDraft(draft) {
     warnVersionMismatches(this.graph)
+    draft.addPolicy(dependentsPolicy(this.graph))
   },
   async applyDraft(draft) {
     const writes = this.graph.getPackages().map(async (pkg) => {

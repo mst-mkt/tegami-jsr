@@ -39,6 +39,34 @@ describe('versioning', () => {
     expect(unchangedWritten).toBe(unchanged)
   })
 
+  test('bumps the packages that import a bumped package', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const dependency = { name: '@test/dependency', version: '1.0.0', exports: './mod.ts' }
+    const dependent = {
+      name: '@test/dependent',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/dependency': 'jsr:@test/dependency@^1.0.0' },
+    }
+    const dependentPath = join(dir.path, 'packages/dependent/jsr.json')
+    await mkdir(join(dir.path, 'packages/dependency'), { recursive: true })
+    await mkdir(join(dir.path, 'packages/dependent'), { recursive: true })
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writeFile(join(dir.path, 'packages/dependency/jsr.json'), JSON.stringify(dependency))
+    await writeFile(dependentPath, JSON.stringify(dependent))
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "@test/dependency": minor\n---\n\n## Test change\n',
+    )
+
+    const draft = await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
+    await draft.apply()
+
+    const written = await readFile(dependentPath, 'utf8')
+    expect(written).toBe(JSON.stringify({ ...dependent, version: '1.0.1' }))
+  })
+
   test('warns when the npm package in the same directory has a different version', async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
     await writeFile(join(dir.path, 'package.json'), '{ "name": "@test/pkg", "version": "2.0.0" }')
@@ -196,7 +224,7 @@ describe('publishing', () => {
     await writeFile(join(dir.path, 'packages/dependent/jsr.json'), JSON.stringify(dependent))
     await writeFile(
       join(dir.path, '.tegami/test.md'),
-      '---\npackages:\n  "@test/dependency": patch\n  "@test/dependent": patch\n---\n\n### Test change\n',
+      '---\npackages:\n  "@test/dependency": patch\n---\n\n### Test change\n',
     )
     const draft = await tegami({ cwd: dir.path, plugins: [jsr()] }).draft()
     await draft.apply()
