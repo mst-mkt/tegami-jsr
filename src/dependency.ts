@@ -1,37 +1,50 @@
 import * as semver from 'semver'
-import type { DraftPolicy, PackageGraph } from 'tegami'
+import type { BumpType, DraftPolicy, PackageGraph } from 'tegami'
 import { JsrPackage } from './package.ts'
 import { formatJsrSpecifier, parseJsrSpecifier } from './specifier.ts'
 
-const findDependents = (graph: PackageGraph) => {
-  const dependentsById = new Map<string, JsrPackage[]>()
-
-  for (const pkg of graph.getPackages()) {
-    if (!(pkg instanceof JsrPackage)) continue
-
-    for (const name of pkg.dependencies) {
-      const id = `jsr:${name}`
-      const dependents = dependentsById.get(id) ?? []
-      dependentsById.set(id, [...dependents, pkg])
-    }
-  }
-
-  return dependentsById
+export interface DependentRef {
+  /** The package that imports `linked`. */
+  dependent: JsrPackage
+  /** The bumped package. */
+  linked: JsrPackage
+  /** The `jsr:` specifier in `imports` of `dependent`. */
+  specifier: string
 }
 
-export const dependentsPolicy = (graph: PackageGraph): DraftPolicy => {
-  const dependentsById = findDependents(graph)
+const findImportRefs = (dependent: JsrPackage, graph: PackageGraph) => {
+  return Object.values(dependent.imports).flatMap((specifier) => {
+    const parsed = parseJsrSpecifier(specifier)
+    if (parsed === undefined) return []
+
+    const linked = graph.get(`jsr:${parsed.name}`)
+    if (!(linked instanceof JsrPackage) || linked === dependent) return []
+
+    return [{ dependent, linked, specifier }]
+  })
+}
+
+export const dependentsPolicy = (
+  graph: PackageGraph,
+  getBumpType: (ref: DependentRef) => BumpType | false = () => 'patch',
+): DraftPolicy => {
+  const packages = graph.getPackages().filter((pkg) => pkg instanceof JsrPackage)
+  const refs = packages.flatMap((dependent) => findImportRefs(dependent, graph))
+  const refsById = Map.groupBy(refs, (ref) => ref.linked.id)
 
   return {
     id: 'jsr:dependents',
     onUpdate({ pkg }) {
-      const dependents = dependentsById.get(pkg.id) ?? []
+      const dependents = refsById.get(pkg.id) ?? []
       const reason = `update dependency "${pkg.name}"`
 
-      for (const dependent of dependents) {
-        if (pkg.group?.options.syncBump && dependent.group === pkg.group) continue
+      for (const ref of dependents) {
+        if (pkg.group?.options.syncBump && ref.dependent.group === pkg.group) continue
 
-        this.bumpPackage(dependent, { type: 'patch', reason })
+        const type = getBumpType(ref)
+        if (type === false) continue
+
+        this.bumpPackage(ref.dependent, { type, reason })
       }
     },
   }

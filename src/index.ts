@@ -1,6 +1,6 @@
-import type { TegamiPlugin } from 'tegami'
+import type { BumpType, TegamiPlugin } from 'tegami'
 import { updateDenoLock } from './deno.ts'
-import { dependentsPolicy, updateImportRanges } from './dependency.ts'
+import { type DependentRef, dependentsPolicy, updateImportRanges } from './dependency.ts'
 import { warnVersionMismatches } from './npm.ts'
 import { JsrPackage } from './package.ts'
 import { JsrPublishTask } from './publish.ts'
@@ -15,10 +15,17 @@ export interface JsrPluginOptions {
    * @default true
    */
   updateLockFile?: boolean
+
+  /**
+   * Decide how to bump the packages that import a bumped package. Return `false` to leave them as they are.
+   *
+   * @default () => 'patch'
+   */
+  bumpDep?: (ref: DependentRef) => BumpType | false
 }
 
 /** Version JSR packages found in the workspace and publish them to JSR with Tegami. */
-export const jsr = ({ updateLockFile = true }: JsrPluginOptions = {}): TegamiPlugin => ({
+export const jsr = ({ updateLockFile = true, bumpDep }: JsrPluginOptions = {}): TegamiPlugin => ({
   name: 'jsr',
   async resolve() {
     const packages = await discoverJsrPackages(this.cwd)
@@ -28,7 +35,7 @@ export const jsr = ({ updateLockFile = true }: JsrPluginOptions = {}): TegamiPlu
   },
   initDraft(draft) {
     warnVersionMismatches(this.graph)
-    draft.addPolicy(dependentsPolicy(this.graph))
+    draft.addPolicy(dependentsPolicy(this.graph, bumpDep))
   },
   async applyDraft(draft) {
     const packages = this.graph.getPackages().filter((pkg) => pkg instanceof JsrPackage)

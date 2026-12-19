@@ -1,7 +1,7 @@
 import { mkdir, mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { tegami } from 'tegami'
+import { type BumpType, tegami } from 'tegami'
 import { createCli } from 'tegami/cli'
 import { x } from 'tinyexec'
 import { assert, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
@@ -66,6 +66,61 @@ describe('versioning', () => {
 
     const written = await readFile(dependentPath, 'utf8')
     expect(written).toBe(JSON.stringify({ ...dependent, version: '1.0.1' }))
+  })
+
+  test.each<[string, BumpType | false]>([
+    ['1.1.0', 'minor'],
+    ['1.0.0', false],
+  ])('sets the importing package to %s when bumpDep returns %s', async (expected, type) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const dependency = { name: '@test/dependency', version: '1.0.0', exports: './mod.ts' }
+    const dependent = {
+      name: '@test/dependent',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/dependency': 'jsr:@test/dependency@^1.0.0' },
+    }
+    const dependentPath = join(dir.path, 'packages/dependent/jsr.json')
+    await mkdir(join(dir.path, 'packages/dependency'), { recursive: true })
+    await mkdir(join(dir.path, 'packages/dependent'), { recursive: true })
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writeFile(join(dir.path, 'packages/dependency/jsr.json'), JSON.stringify(dependency))
+    await writeFile(dependentPath, JSON.stringify(dependent))
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "@test/dependency": minor\n---\n\n## Test change\n',
+    )
+    const draft = await tegami({ cwd: dir.path, plugins: [jsr({ bumpDep: () => type })] }).draft()
+    await draft.apply()
+
+    const written = await readFile(dependentPath, 'utf8')
+    expect(written).toBe(JSON.stringify({ ...dependent, version: expected }))
+  })
+
+  test('does not bump a package because it imports itself', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    const pkg = {
+      name: '@test/pkg',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/pkg': 'jsr:@test/pkg@^1.0.0' },
+    }
+    const pkgPath = join(dir.path, 'jsr.json')
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(pkgPath, JSON.stringify(pkg))
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "@test/pkg": minor\n---\n\n## Test change\n',
+    )
+    const draft = await tegami({
+      cwd: dir.path,
+      plugins: [jsr({ bumpDep: () => 'major' })],
+    }).draft()
+    await draft.apply()
+
+    const written = await readFile(pkgPath, 'utf8')
+    expect(written).toBe(JSON.stringify({ ...pkg, version: '1.1.0' }))
   })
 
   test.each([
