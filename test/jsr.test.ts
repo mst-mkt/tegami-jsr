@@ -2,6 +2,7 @@ import { mkdir, mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tegami } from 'tegami'
+import { createCli } from 'tegami/cli'
 import { x } from 'tinyexec'
 import { assert, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { jsr } from '../src/index.ts'
@@ -308,5 +309,71 @@ describe('publishing', () => {
     assert(plan !== 'skipped')
     const preflight = plan.packages.get('jsr:@test/dependent')?.preflight
     expect(preflight?.wait).toEqual(['jsr:@test/dependency'])
+  })
+})
+
+describe('lockfile', () => {
+  const writePackages = async (root: string, configName: string, bump: string) => {
+    const dependency = { name: '@test/dependency', version: '1.0.0', exports: './mod.ts' }
+    const dependent = {
+      name: '@test/dependent',
+      version: '1.0.0',
+      exports: './mod.ts',
+      imports: { '@test/dependency': 'jsr:@test/dependency@^1.0.0' },
+    }
+    await mkdir(join(root, 'packages/dependency'), { recursive: true })
+    await mkdir(join(root, 'packages/dependent'), { recursive: true })
+    await mkdir(join(root, '.tegami'))
+    await writeFile(join(root, 'packages/dependency', configName), JSON.stringify(dependency))
+    await writeFile(join(root, 'packages/dependent', configName), JSON.stringify(dependent))
+    await writeFile(
+      join(root, '.tegami/test.md'),
+      `---\npackages:\n  "@test/dependency": ${bump}\n---\n\n## Test change\n`,
+    )
+  }
+
+  test('updates deno.lock in the Deno workspace root', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writePackages(dir.path, 'deno.json', 'major')
+    const cli = createCli(tegami({ cwd: dir.path, plugins: [jsr()] }))
+
+    await cli.parseAsync(['version'])
+
+    expect(exec).toHaveBeenCalledWith('deno', ['install', '--lockfile-only'], {
+      nodeOptions: { cwd: dir.path },
+    })
+  })
+
+  test.each([
+    ['has no Deno config', undefined],
+    ['has a Deno config without workspace', '{ "tasks": {} }'],
+  ])('updates deno.lock in the package directory when the root %s', async (_, rootConfig) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n')
+    if (rootConfig !== undefined) await writeFile(join(dir.path, 'deno.json'), rootConfig)
+    await writePackages(dir.path, 'deno.json', 'major')
+    const cli = createCli(tegami({ cwd: dir.path, plugins: [jsr()] }))
+
+    await cli.parseAsync(['version'])
+
+    expect(exec).toHaveBeenCalledWith('deno', ['install', '--lockfile-only'], {
+      nodeOptions: { cwd: join(dir.path, 'packages/dependent') },
+    })
+  })
+
+  test.each([
+    ['the imports are in jsr.json', 'jsr.json', 'major', {}],
+    ['no import range changes', 'deno.json', 'minor', {}],
+    ['updateLockFile is false', 'deno.json', 'major', { updateLockFile: false }],
+  ])('does not run deno when %s', async (_, configName, bump, options) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writePackages(dir.path, configName, bump)
+    const cli = createCli(tegami({ cwd: dir.path, plugins: [jsr(options)] }))
+
+    await cli.parseAsync(['version'])
+
+    expect(exec).not.toHaveBeenCalledWith('deno', expect.anything(), expect.anything())
   })
 })

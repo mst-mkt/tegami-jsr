@@ -3,6 +3,7 @@ import { WorkspacePackage } from 'tegami'
 import {
   type JsrPackageFile,
   findConfigFile,
+  isDenoConfigFile,
   isPackageFile,
   setConfigImport,
   setConfigVersion,
@@ -14,6 +15,7 @@ export class JsrPackage extends WorkspacePackage {
   readonly path: string
   readonly #file: JsrPackageFile
   #savedText: string
+  #importsUpdated = false
 
   constructor(path: string, file: JsrPackageFile) {
     super()
@@ -35,6 +37,11 @@ export class JsrPackage extends WorkspacePackage {
     return this.version !== undefined && this.#file.data.publish
   }
 
+  /** Whether the config file is `deno.json` or `deno.jsonc`, which Deno reads. */
+  get usesDenoConfig() {
+    return isDenoConfigFile(this.#file.path)
+  }
+
   /** Entries of `imports` in the config file. */
   get imports(): Readonly<Record<string, string>> {
     return this.#file.data.imports
@@ -53,6 +60,11 @@ export class JsrPackage extends WorkspacePackage {
     return dependencies
   }
 
+  /** Whether `setImport()` has changed `imports` since the package was read. */
+  get importsUpdated() {
+    return this.#importsUpdated
+  }
+
   /** Whether the config file has changes that `write()` has not saved. */
   get modified() {
     return this.#file.text !== this.#savedText
@@ -68,6 +80,7 @@ export class JsrPackage extends WorkspacePackage {
   setImport(key: string, specifier: string) {
     this.#file.text = setConfigImport(this.#file.text, key, specifier)
     this.#file.data.imports = { ...this.#file.data.imports, [key]: specifier }
+    this.#importsUpdated = true
   }
 
   async write() {

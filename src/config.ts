@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { type ParseError, applyEdits, modify, parse, printParseErrorCode } from 'jsonc-parser'
 import { type JsrConfig, assertJsrConfig } from './schema.ts'
 import { errorCode } from './utils.ts'
@@ -14,6 +14,9 @@ export interface JsrPackageFile extends JsrConfigFile {
   data: JsrConfig & { name: string }
 }
 
+const DENO_CONFIG_FILE_NAMES = ['deno.json', 'deno.jsonc']
+const JSR_CONFIG_FILE_NAMES = ['jsr.json', 'jsr.jsonc']
+
 /**
  * Config file names in the order the JSR CLI looks for them in a folder.
  * Only the first file found is used.
@@ -23,7 +26,7 @@ export interface JsrPackageFile extends JsrConfigFile {
  * - `deno_config` appends them after `deno.json` and `deno.jsonc`:
  *   https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L1737-L1752
  */
-const CONFIG_FILE_NAMES = ['deno.json', 'deno.jsonc', 'jsr.json', 'jsr.jsonc']
+const CONFIG_FILE_NAMES = [...DENO_CONFIG_FILE_NAMES, ...JSR_CONFIG_FILE_NAMES]
 
 /**
  * Node.js error codes for the I/O errors that make the JSR CLI skip a config file:
@@ -74,6 +77,10 @@ export const findConfigFile = async (dir: string) => {
   }
 
   return undefined
+}
+
+export const isDenoConfigFile = (path: string) => {
+  return DENO_CONFIG_FILE_NAMES.includes(basename(path))
 }
 
 /**
