@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { WorkspacePackage } from 'tegami'
+import { type TegamiPlugin, WorkspacePackage } from 'tegami'
 import { glob } from 'tinyglobby'
 import { type JsrPackageFile, findConfigFile, isPackageFile, setConfigVersion } from './config.ts'
 import { readWorkspacePatterns } from './workspace.ts'
@@ -60,3 +60,27 @@ export const discoverJsrPackages = async (root: string) => {
 
   return packages.filter((pkg) => pkg !== undefined)
 }
+
+/** Version JSR packages found in the workspace with Tegami. */
+export const jsr = (): TegamiPlugin => ({
+  name: 'jsr',
+  async resolve() {
+    const packages = await discoverJsrPackages(this.cwd)
+    for (const pkg of packages) {
+      this.graph.add(pkg)
+    }
+  },
+  async applyDraft(draft) {
+    const writes = this.graph.getPackages().map(async (pkg) => {
+      if (!(pkg instanceof JsrPackage)) return
+
+      const version = draft.getPackageDraft(pkg.id)?.bumpVersion(pkg)
+      if (version === undefined || version === pkg.version) return
+
+      pkg.setVersion(version)
+      await pkg.write()
+    })
+
+    await Promise.all(writes)
+  },
+})
