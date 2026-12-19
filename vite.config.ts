@@ -15,6 +15,17 @@ export default defineConfig({
     },
     exports: true,
     publint: true,
+    deps: {
+      onlyBundle: ['jsonc-parser'],
+    },
+    inputOptions: {
+      resolve: {
+        mainFields: ['module', 'main'],
+      },
+    },
+  },
+  test: {
+    include: ['test/**/*.test.ts'],
   },
   lint: {
     options: {

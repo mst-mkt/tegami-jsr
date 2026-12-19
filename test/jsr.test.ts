@@ -1,0 +1,135 @@
+import { mkdir, mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, test } from 'vite-plus/test'
+import { findConfigFile } from '../src/config.ts'
+import { readJsrPackage } from '../src/index.ts'
+
+const readTestPackage = async (dir: string) => {
+  const pkg = await readJsrPackage(dir)
+  if (pkg === undefined) throw new Error('test package not found')
+  return pkg
+}
+
+describe('findConfigFile', () => {
+  test.each([
+    [['deno.json', 'deno.jsonc', 'jsr.json', 'jsr.jsonc'], 'deno.json'],
+    [['deno.jsonc', 'jsr.json', 'jsr.jsonc'], 'deno.jsonc'],
+    [['jsr.json', 'jsr.jsonc'], 'jsr.json'],
+    [['jsr.jsonc'], 'jsr.jsonc'],
+  ])('follows the JSR CLI order: %j uses %s', async (files, expected) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await Promise.all(files.map((file) => writeFile(join(dir.path, file), '{}')))
+
+    const found = await findConfigFile(dir.path)
+
+    expect(found?.path).toBe(join(dir.path, expected))
+  })
+
+  test('skips a config name that is not a readable file', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await mkdir(join(dir.path, 'deno.json'))
+    await writeFile(join(dir.path, 'jsr.json'), '{}')
+
+    const found = await findConfigFile(dir.path)
+
+    expect(found?.path).toBe(join(dir.path, 'jsr.json'))
+  })
+
+  test('fails instead of falling back when the first config is broken', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'deno.json'), '{')
+    await writeFile(join(dir.path, 'jsr.json'), '{}')
+
+    const result = findConfigFile(dir.path)
+
+    await expect(result).rejects.toThrow(/Failed to parse/)
+  })
+
+  test('accepts comments and trailing commas in .json files', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(
+      join(dir.path, 'jsr.json'),
+      '{ // test comment\n "name": "@test/pkg", "version": "1.0.0", }',
+    )
+
+    const found = await findConfigFile(dir.path)
+
+    expect(found?.data.name).toBe('@test/pkg')
+  })
+
+  test.each(['name', 'version'])('rejects a non-string %s', async (key) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'jsr.json'), JSON.stringify({ [key]: 1 }))
+
+    const result = findConfigFile(dir.path)
+
+    await expect(result).rejects.toThrow(`Invalid "${key}"`)
+  })
+})
+
+describe('readJsrPackage', () => {
+  test('identifies the package as jsr:<name>', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(
+      join(dir.path, 'jsr.json'),
+      '{ "name": "@test/pkg", "version": "1.0.0", "exports": "./mod.ts" }',
+    )
+
+    const pkg = await readTestPackage(dir.path)
+
+    expect(pkg.id).toBe('jsr:@test/pkg')
+    expect(pkg.version).toBe('1.0.0')
+  })
+
+  test.each([
+    ['no config', undefined],
+    ['a config without exports', '{ "name": "@test/pkg" }'],
+    ['a config without name', '{ "exports": "./mod.ts" }'],
+  ])('ignores a directory with %s', async (_, config) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    if (config !== undefined) await writeFile(join(dir.path, 'deno.json'), config)
+
+    const pkg = await readJsrPackage(dir.path)
+
+    expect(pkg).toBeUndefined()
+  })
+})
+
+describe('JsrPackage#setVersion', () => {
+  test('updates only the version, keeping comments and formatting', async () => {
+    const text = `{
+      // test comment
+      "name": "@test/pkg",
+      "version": "1.0.0", // test comment
+      "exports": "./mod.ts",
+    }
+    `
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(join(dir.path, 'deno.jsonc'), text)
+    const pkg = await readTestPackage(dir.path)
+
+    pkg.setVersion('2.0.0')
+    await pkg.write()
+
+    expect(await readFile(join(dir.path, 'deno.jsonc'), 'utf8')).toBe(
+      text.replace('1.0.0', '2.0.0'),
+    )
+  })
+
+  test('adds a missing version right after name with the same indentation', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await writeFile(
+      join(dir.path, 'jsr.json'),
+      '{\n\t"name": "@test/pkg",\n\t"exports": "./mod.ts"\n}\n',
+    )
+    const pkg = await readTestPackage(dir.path)
+
+    pkg.setVersion('1.0.0')
+    await pkg.write()
+
+    expect(await readFile(join(dir.path, 'jsr.json'), 'utf8')).toBe(
+      '{\n\t"name": "@test/pkg",\n\t"version": "1.0.0",\n\t"exports": "./mod.ts"\n}\n',
+    )
+  })
+})
