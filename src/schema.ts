@@ -2,6 +2,7 @@ export interface JsrConfig {
   name: string | undefined
   version: string | undefined
   hasExports: boolean
+  publish: boolean
   workspace: string[]
 }
 
@@ -51,6 +52,8 @@ export const assertJsrConfig = (value: unknown, path: string) => {
     name: optionalString(value, 'name', path),
     version: optionalString(value, 'version', path),
     hasExports: value.exports != null,
+    // https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L1985-L1987
+    publish: value.publish !== false,
     // https://github.com/denoland/deno/blob/fe7ed012d92c642fd8e5607ac5a45d517538b5c5/libs/config/deno_json/mod.rs#L2457-L2476
     workspace: workspaceMembers(value, 'workspace', 'members', path),
   }
@@ -69,5 +72,15 @@ export const assertPnpmWorkspace = (value: unknown, path: string) => {
 
   return {
     packages: stringArray(value, 'packages', path),
+  }
+}
+
+export const assertJsrPackageMeta = (value: unknown, url: string) => {
+  if (!isRecord(value) || !isRecord(value.versions)) {
+    throw new Error(`Invalid package metadata from ${url}: must have "versions"`)
+  }
+
+  return {
+    versions: value.versions,
   }
 }

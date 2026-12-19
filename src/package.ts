@@ -21,6 +21,10 @@ export class JsrPackage extends WorkspacePackage {
     return this.#file.data.version
   }
 
+  get publishable() {
+    return this.#file.data.publish
+  }
+
   /** Set the version, keeping its comments and formatting. Call `write()` to save it. */
   setVersion(version: string) {
     this.#file.text = setConfigVersion(this.#file.text, version)

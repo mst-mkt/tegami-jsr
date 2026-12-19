@@ -1,10 +1,11 @@
 import type { TegamiPlugin } from 'tegami'
 import { JsrPackage } from './package.ts'
+import { JsrPublishTask } from './publish.ts'
 import { discoverJsrPackages } from './workspace.ts'
 
 export { JsrPackage }
 
-/** Version JSR packages found in the workspace with Tegami. */
+/** Version JSR packages found in the workspace and publish them to JSR with Tegami. */
 export const jsr = (): TegamiPlugin => ({
   name: 'jsr',
   async resolve() {
@@ -25,5 +26,15 @@ export const jsr = (): TegamiPlugin => ({
     })
 
     await Promise.all(writes)
+  },
+  publishPreflight({ pkg }) {
+    if (!(pkg instanceof JsrPackage)) return
+
+    return { shouldPublish: pkg.version !== undefined && pkg.publishable }
+  },
+  publishTasks({ plan }) {
+    return plan
+      .getPackagesToPublish()
+      .map((pkg) => pkg instanceof JsrPackage && new JsrPublishTask(pkg))
   },
 })

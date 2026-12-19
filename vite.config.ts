@@ -26,6 +26,8 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts'],
+    mockReset: true,
+    unstubGlobals: true,
   },
   lint: {
     options: {

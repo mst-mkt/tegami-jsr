@@ -2,10 +2,17 @@ import { mkdir, mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tegami } from 'tegami'
-import { describe, expect, test } from 'vite-plus/test'
+import { x } from 'tinyexec'
+import { beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import { jsr } from '../src/index.ts'
 
-describe('jsr', () => {
+vi.mock('tinyexec', () => ({
+  x: vi.fn(async () => ({ exitCode: 0, stdout: '', stderr: '' })),
+}))
+
+const exec = vi.mocked(x)
+
+describe('versioning', () => {
   test('bumps only the packages listed in a changelog', async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
     const changed = '{ "name": "@test/changed", "version": "1.0.0", "exports": "./mod.ts" }'
@@ -30,5 +37,83 @@ describe('jsr', () => {
     const unchangedWritten = await readFile(unchangedPath, 'utf8')
     expect(changedWritten).toBe(changed.replace('1.0.0', '1.1.0'))
     expect(unchangedWritten).toBe(unchanged)
+  })
+})
+
+describe('publishing', () => {
+  const fetchMock = vi.fn(async () => new Response(null, { status: 404 }))
+
+  const prepareRelease = async (root: string, config: Record<string, unknown> = {}) => {
+    const jsrJson = { name: '@test/pkg', version: '1.0.0', exports: './mod.ts', ...config }
+    await mkdir(join(root, 'packages/pkg'), { recursive: true })
+    await mkdir(join(root, '.tegami'))
+    await writeFile(join(root, 'deno.json'), '{ "workspace": ["packages/*"] }')
+    await writeFile(join(root, 'packages/pkg/jsr.json'), JSON.stringify(jsrJson))
+    await writeFile(
+      join(root, '.tegami/test.md'),
+      '---\npackages:\n  "@test/pkg": patch\n---\n\n### Test change\n',
+    )
+    const draft = await tegami({ cwd: root, plugins: [jsr()] }).draft()
+    await draft.apply()
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  test('runs jsr publish in the package directory', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await prepareRelease(dir.path)
+
+    await tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
+
+    expect(exec).toHaveBeenCalledWith('jsr', ['publish'], {
+      nodeOptions: { cwd: join(dir.path, 'packages/pkg') },
+    })
+  })
+
+  test('does not publish a package with "publish": false', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await prepareRelease(dir.path, { publish: false })
+
+    await tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
+
+    expect(exec).not.toHaveBeenCalled()
+  })
+
+  test('does not publish a version that is already on JSR', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await prepareRelease(dir.path)
+    const meta = { versions: { '1.0.1': {} } }
+    fetchMock.mockResolvedValue(Response.json(meta))
+
+    const result = await tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
+
+    expect(result).toBe('skipped')
+    expect(exec).not.toHaveBeenCalled()
+  })
+
+  test('treats a version skipped by the JSR CLI as not published', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await prepareRelease(dir.path)
+    exec.mockResolvedValue({
+      exitCode: 0,
+      stdout: 'Warning: Skipping, already published @test/pkg@1.0.1',
+      stderr: '',
+    })
+
+    const result = await tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
+
+    expect(result).toBe('skipped')
+  })
+
+  test('fails when jsr publish fails', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await prepareRelease(dir.path)
+    exec.mockResolvedValue({ exitCode: 1, stdout: '', stderr: 'test error' })
+
+    const result = tegami({ cwd: dir.path, plugins: [jsr()] }).publish()
+
+    await expect(result).rejects.toThrow('Failed to publish @test/pkg@1.0.1')
   })
 })
