@@ -21,8 +21,9 @@ export class JsrPackage extends WorkspacePackage {
     return this.#file.data.version
   }
 
+  /** Whether the package has a version and is not excluded with `"publish": false`. */
   get publishable() {
-    return this.#file.data.publish
+    return this.version !== undefined && this.#file.data.publish
   }
 
   /** Set the version, keeping its comments and formatting. Call `write()` to save it. */
