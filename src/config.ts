@@ -49,7 +49,7 @@ const readConfigText = async (path: string) => {
   }
 }
 
-const parseJsonc = (path: string, text: string): unknown => {
+export const parseJsonc = (path: string, text: string): unknown => {
   const errors: ParseError[] = []
   const value = parse(text, errors, { allowTrailingComma: true })
 
