@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { tegami } from 'tegami'
 import { describe, expect, test } from 'vite-plus/test'
 import { findConfigFile } from '../src/config.ts'
-import { discoverJsrPackages, jsr, readJsrPackage } from '../src/index.ts'
+import { jsr } from '../src/index.ts'
+import { readJsrPackage } from '../src/package.ts'
+import { discoverJsrPackages } from '../src/workspace.ts'
 
 const readTestPackage = async (dir: string) => {
   const pkg = await readJsrPackage(dir)

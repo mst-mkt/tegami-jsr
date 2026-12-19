@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { glob } from 'tinyglobby'
 import { parseDocument } from 'yaml'
 import { findConfigFile, parseJsonc } from './config.ts'
+import { readJsrPackage } from './package.ts'
 import { assertPackageJson, assertPnpmWorkspace } from './schema.ts'
 import { errorCode } from './utils.ts'
 
@@ -49,7 +51,7 @@ const readPnpmWorkspacePackages = async (root: string) => {
   return assertPnpmWorkspace(value, path).packages
 }
 
-export const readWorkspacePatterns = async (root: string) => {
+const readWorkspacePatterns = async (root: string) => {
   const patterns = await Promise.all([
     readConfigWorkspace(root),
     readPackageJsonWorkspaces(root),
@@ -57,4 +59,21 @@ export const readWorkspacePatterns = async (root: string) => {
   ])
 
   return patterns.flat()
+}
+
+export const discoverJsrPackages = async (root: string) => {
+  const patterns = await readWorkspacePatterns(root)
+  const members = await glob(patterns, {
+    absolute: true,
+    cwd: root,
+    onlyDirectories: true,
+    onlyFiles: false,
+    expandDirectories: false,
+    ignore: ['**/node_modules/**'],
+  })
+
+  const dirs = new Set([root, ...members].map((dir) => resolve(dir)))
+  const packages = await Promise.all(dirs.values().map((dir) => readJsrPackage(dir)))
+
+  return packages.filter((pkg) => pkg !== undefined)
 }
