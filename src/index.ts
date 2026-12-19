@@ -22,10 +22,21 @@ export interface JsrPluginOptions {
    * @default () => 'patch'
    */
   bumpDep?: (ref: DependentRef) => BumpType | false
+
+  /**
+   * Arguments to add to `jsr publish`, such as `--allow-slow-types`. Pass a function to set them for each package.
+   *
+   * @default []
+   */
+  publishArgs?: readonly string[] | ((pkg: JsrPackage) => readonly string[])
 }
 
 /** Version JSR packages found in the workspace and publish them to JSR with Tegami. */
-export const jsr = ({ updateLockFile = true, bumpDep }: JsrPluginOptions = {}): TegamiPlugin => ({
+export const jsr = ({
+  updateLockFile = true,
+  bumpDep,
+  publishArgs,
+}: JsrPluginOptions = {}): TegamiPlugin => ({
   name: 'jsr',
   async resolve() {
     const packages = await discoverJsrPackages(this.cwd)
@@ -71,6 +82,6 @@ export const jsr = ({ updateLockFile = true, bumpDep }: JsrPluginOptions = {}): 
   publishTasks({ plan }) {
     return plan
       .getPackagesToPublish()
-      .map((pkg) => pkg instanceof JsrPackage && new JsrPublishTask(pkg))
+      .map((pkg) => pkg instanceof JsrPackage && new JsrPublishTask(pkg, publishArgs))
   },
 })

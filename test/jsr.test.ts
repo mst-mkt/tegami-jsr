@@ -292,6 +292,20 @@ describe('publishing', () => {
     })
   })
 
+  test.each([
+    ['an array', ['--allow-slow-types']],
+    ['a function', () => ['--allow-slow-types']],
+  ])('adds publishArgs given as %s to jsr publish', async (_, publishArgs) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await prepareRelease(dir.path)
+
+    await tegami({ cwd: dir.path, plugins: [jsr({ publishArgs })] }).publish()
+
+    expect(exec).toHaveBeenCalledWith('jsr', ['publish', '--allow-slow-types'], {
+      nodeOptions: { cwd: join(dir.path, 'packages/pkg') },
+    })
+  })
+
   test('does not publish a package with "publish": false', async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
     await prepareRelease(dir.path, { publish: false })

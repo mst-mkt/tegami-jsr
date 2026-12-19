@@ -27,9 +27,19 @@ const isVersionPublished = async (name: string, version: string) => {
 }
 
 export class JsrPublishTask extends PackagePublishTask<JsrPackage> {
+  readonly #args: readonly string[]
+
+  constructor(
+    pkg: JsrPackage,
+    args: readonly string[] | ((pkg: JsrPackage) => readonly string[]) = [],
+  ) {
+    super(pkg)
+    this.#args = typeof args === 'function' ? args(pkg) : args
+  }
+
   async publish(): Promise<PackagePublishTaskResult> {
     const { pkg } = this
-    const result = await x('jsr', ['publish'], { nodeOptions: { cwd: pkg.path } })
+    const result = await x('jsr', ['publish', ...this.#args], { nodeOptions: { cwd: pkg.path } })
 
     if (result.exitCode !== 0) {
       throw execFailure(`Failed to publish ${pkg.name}@${pkg.version}.`, result)
