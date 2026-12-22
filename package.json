@@ -6,13 +6,16 @@
   "bugs": {
     "url": "https://github.com/mst-mkt/tegami-jsr/issues"
   },
+  "license": "MIT",
   "author": "mst-mkt",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mst-mkt/tegami-jsr.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_LICENSES"
   ],
   "type": "module",
   "exports": {
