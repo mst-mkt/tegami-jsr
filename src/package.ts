@@ -24,21 +24,21 @@ export class JsrPackage extends WorkspacePackage {
     this.#savedText = file.text
   }
 
-  get name() {
+  get name(): string {
     return this.#file.data.name
   }
 
-  get version() {
+  get version(): string | undefined {
     return this.#file.data.version
   }
 
   /** Whether the package has a version and is not excluded with `"publish": false`. */
-  get publishable() {
+  get publishable(): boolean {
     return this.version !== undefined && this.#file.data.publish
   }
 
   /** Whether the config file is `deno.json` or `deno.jsonc`, which Deno reads. */
-  get usesDenoConfig() {
+  get usesDenoConfig(): boolean {
     return isDenoConfigFile(this.#file.path)
   }
 
@@ -48,7 +48,7 @@ export class JsrPackage extends WorkspacePackage {
   }
 
   /** JSR packages imported through `jsr:` specifiers in `imports`, except this package itself. */
-  get dependencies() {
+  get dependencies(): string[] {
     const names = new Set(
       Object.values(this.imports)
         .map((specifier) => parseJsrSpecifier(specifier)?.name)
@@ -61,12 +61,12 @@ export class JsrPackage extends WorkspacePackage {
   }
 
   /** Whether `setImport()` has changed `imports` since the package was read. */
-  get importsUpdated() {
+  get importsUpdated(): boolean {
     return this.#importsUpdated
   }
 
   /** Whether the config file has changes that `write()` has not saved. */
-  get modified() {
+  get modified(): boolean {
     return this.#file.text !== this.#savedText
   }
 
