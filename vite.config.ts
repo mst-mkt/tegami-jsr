@@ -7,6 +7,7 @@ export default defineConfig({
       dev: { command: 'vp pack --watch', cache: false },
       test: 'vp test',
       check: 'vp check',
+      tegami: { command: 'node tegami.ts', cache: false },
     },
   },
   pack: {
