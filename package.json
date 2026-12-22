@@ -1,6 +1,6 @@
 {
   "name": "tegami-jsr",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Tegami plugin for publishing packages to JSR",
   "homepage": "https://github.com/mst-mkt/tegami-jsr#readme",
   "bugs": {

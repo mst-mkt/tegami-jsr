@@ -1,0 +1,15 @@
+core:changelogs:
+  - content: "---\npackages:\n  group:tegami-jsr:\n    type: minor\n---\n\n## Initial release\n"
+    filename: first-release.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - first-release.md
+    id: npm:tegami-jsr
+    updated: true
+  - changelogIds:
+      - first-release.md
+    id: jsr:@mst-mkt/tegami-jsr
+    updated: true
+npm:packages:
+  - id: npm:tegami-jsr
