@@ -3,6 +3,7 @@ import { updateDenoLock } from './deno.ts'
 import { type DependentRef, dependentsPolicy, updateImportRanges } from './dependency.ts'
 import { warnVersionMismatches } from './npm.ts'
 import { JsrPackage } from './package.ts'
+import { pretrust } from './pretrust.ts'
 import { JsrPublishTask } from './publish.ts'
 import { discoverJsrPackages } from './workspace.ts'
 
@@ -83,5 +84,17 @@ export const jsr = ({
     return plan
       .getPackagesToPublish()
       .map((pkg) => pkg instanceof JsrPackage && new JsrPublishTask(pkg, publishArgs))
+  },
+  initCli(cli) {
+    cli
+      .command('jsr pretrust', {
+        description:
+          'create JSR packages and link them to the GitHub repository to publish from GitHub Actions',
+      })
+      .option('dry-run', {
+        type: 'boolean',
+        description: 'show packages that would be configured without changing JSR',
+      })
+      .action(({ context, values }) => pretrust(context, values['dry-run'] ?? false))
   },
 })

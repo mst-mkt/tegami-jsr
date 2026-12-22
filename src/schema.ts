@@ -27,6 +27,13 @@ const optionalString = (record: Record<string, unknown>, key: string, path: stri
   throw new Error(`Invalid "${key}" in ${path}: must be a string`)
 }
 
+const requiredString = (record: Record<string, unknown>, key: string, path: string) => {
+  const value = record[key]
+  if (typeof value === 'string') return value
+
+  throw new Error(`Invalid "${key}" in ${path}: must be a string`)
+}
+
 const stringArray = (record: Record<string, unknown>, key: string, path: string) => {
   const value = record[key]
   if (value == null) return []
@@ -97,4 +104,48 @@ export const assertJsrPackageMeta = (value: unknown, url: string) => {
   return {
     versions: value.versions,
   }
+}
+
+export const assertJsrAuthorization = (value: unknown, path: string) => {
+  if (!isRecord(value) || typeof value.pollInterval !== 'number') {
+    throw new Error(`Invalid authorization from ${path}: must have "pollInterval"`)
+  }
+
+  return {
+    verificationUrl: requiredString(value, 'verificationUrl', path),
+    code: requiredString(value, 'code', path),
+    exchangeToken: requiredString(value, 'exchangeToken', path),
+    pollInterval: value.pollInterval,
+  }
+}
+
+export const assertJsrToken = (value: unknown, path: string) => {
+  if (!isRecord(value)) throw new Error(`Invalid token from ${path}: must be an object`)
+
+  return {
+    token: requiredString(value, 'token', path),
+  }
+}
+
+export const assertJsrPackage = (value: unknown, path: string) => {
+  if (!isRecord(value)) throw new Error(`Invalid package from ${path}: must be an object`)
+
+  const repository = value.githubRepository
+  if (repository == null) return { githubRepository: undefined }
+  if (!isRecord(repository)) {
+    throw new Error(`Invalid "githubRepository" in ${path}: must be an object`)
+  }
+
+  return {
+    githubRepository: {
+      owner: requiredString(repository, 'owner', path),
+      name: requiredString(repository, 'name', path),
+    },
+  }
+}
+
+export const readJsrErrorCode = (value: unknown) => {
+  if (!isRecord(value) || typeof value.code !== 'string') return undefined
+
+  return value.code
 }

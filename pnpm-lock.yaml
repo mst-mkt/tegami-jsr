@@ -166,6 +166,9 @@ importers:
 
   .:
     dependencies:
+      '@clack/prompts':
+        specifier: ^1.7.0
+        version: 1.9.0
       semver:
         specifier: ^7.8.5
         version: 7.8.6

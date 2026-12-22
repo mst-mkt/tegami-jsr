@@ -23,6 +23,7 @@
     "prepare": "vp config"
   },
   "dependencies": {
+    "@clack/prompts": "^1.7.0",
     "semver": "^7.8.5",
     "tinyexec": "^1.2.4",
     "tinyglobby": "^0.2.17",
