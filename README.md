@@ -7,12 +7,16 @@ It finds packages from `jsr.json` and `deno.json` the same way as the JSR CLI, b
 ## Usage
 
 ```sh
+# npm
 pnpm add -D tegami-jsr jsr
+
+# jsr
+pnpm add -D jsr:@mst-mkt/tegami-jsr jsr
 ```
 
 ```ts
 import { tegami } from 'tegami'
-import { jsr } from 'tegami-jsr'
+import { jsr } from 'tegami-jsr' // or '@mst-mkt/tegami-jsr' (JSR)
 
 const paper = tegami({
   plugins: [jsr()],
