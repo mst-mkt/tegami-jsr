@@ -1,7 +1,6 @@
 import type { BumpType, TegamiPlugin } from 'tegami'
 import { updateDenoLock } from './deno.ts'
 import { type DependentRef, dependentsPolicy, updateImportRanges } from './dependency.ts'
-import { warnVersionMismatches } from './npm.ts'
 import { JsrPackage } from './package.ts'
 import { pretrust } from './pretrust.ts'
 import { JsrPublishTask } from './publish.ts'
@@ -46,7 +45,6 @@ export const jsr = ({
     }
   },
   initDraft(draft) {
-    warnVersionMismatches(this.graph)
     draft.addPolicy(dependentsPolicy(this.graph, bumpDep))
   },
   async applyDraft(draft) {

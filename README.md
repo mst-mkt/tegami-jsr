@@ -42,7 +42,6 @@ GitHub Actions can publish to JSR without a token once each package exists on JS
 
 ## Notes
 
-- Keep the versions in `package.json` and the JSR config the same when a package has both, or `CHANGELOG.md` entries may be lost.
 - Write dependencies on workspace packages in the `imports` of the package that uses them. `imports` in the workspace root, `catalog:` specifiers, and `jsr:` specifiers written in source files are not followed.
 - Do not pass `--dry-run` in `publishArgs`, or Tegami treats the package as published.
 
