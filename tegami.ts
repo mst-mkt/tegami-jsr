@@ -6,7 +6,11 @@ import { jsr } from './src/index.ts'
 const paper = tegami({
   plugins: [github({ repo: 'mst-mkt/tegami-jsr' }), jsr()],
   groups: {
-    'tegami-jsr': { syncBump: true, syncGitTag: true },
+    'tegami-jsr': {
+      syncBump: true,
+      syncGitTag: true,
+      syncChangelog: true,
+    },
   },
   packages: {
     'tegami-jsr': { group: 'tegami-jsr' },
