@@ -1,14 +1,14 @@
 core:changelogs:
-  - content: "---\npackages:\n  group:tegami-jsr:\n    type: minor\n---\n\n## Initial release\n"
-    filename: first-release.md
+  - content: "---\npackages:\n  group:tegami-jsr:\n    type: minor\n---\n\n### Require Tegami 1.7.0\n\n`syncChangelog` is now recommended for npm and JSR packages with different names, so the peer dependency on `tegami` is now `^1.7.0`.\n\nWith this version, entries that should be separate are no longer written for only one of the packages, so the warning about differing npm and JSR versions is removed.\n"
+    filename: require-tegami-1-7.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - first-release.md
+      - require-tegami-1-7.md
     id: npm:tegami-jsr
     updated: true
   - changelogIds:
-      - first-release.md
+      - require-tegami-1-7.md
     id: jsr:@mst-mkt/tegami-jsr
     updated: true
 npm:packages:
