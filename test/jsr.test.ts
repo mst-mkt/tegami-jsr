@@ -196,6 +196,32 @@ describe('versioning', () => {
       }),
     )
   })
+
+  test('shares one changelog entry with the npm package in the same directory', async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), 'tegami-jsr-test-'))
+    await mkdir(join(dir.path, '.tegami'))
+    await writeFile(join(dir.path, 'package.json'), '{ "name": "test-pkg", "version": "1.0.0" }')
+    await writeFile(
+      join(dir.path, 'jsr.json'),
+      '{ "name": "@test/pkg", "version": "1.0.0", "exports": "./mod.ts" }',
+    )
+    await writeFile(
+      join(dir.path, '.tegami/test.md'),
+      '---\npackages:\n  "group:test": minor\n---\n\n### Test change\n',
+    )
+    const paper = tegami({
+      cwd: dir.path,
+      plugins: [jsr()],
+      groups: { test: { syncBump: true, syncChangelog: true } },
+      packages: { 'test-pkg': { group: 'test' }, '@test/pkg': { group: 'test' } },
+    })
+
+    const draft = await paper.draft()
+    await draft.apply()
+
+    const changelog = await readFile(join(dir.path, 'CHANGELOG.md'), 'utf8')
+    expect(changelog).toBe('## test@1.1.0\n\n### Test change\n')
+  })
 })
 
 describe('publishing', () => {
