@@ -198,8 +198,8 @@ importers:
         specifier: ^0.3.0
         version: 0.3.25
       tegami:
-        specifier: ^1.5.1
-        version: 1.5.1
+        specifier: ^1.7.0
+        version: 1.7.0
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -1175,8 +1175,8 @@ packages:
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
-  tegami@1.5.1:
-    resolution: {integrity: sha512-Isq/sny3bAzzPSB3nIsO0e7Kg/xAoznrQffWnbvpD7cCX2YPe3lbO+40gOrjGklNTn5cxekVYUog8pts67PSGQ==}
+  tegami@1.7.0:
+    resolution: {integrity: sha512-bXLKB1TFGLa3rQzfMXFqToYcv24ky1qVjIwFdNKn6Aqqt3SBudJsezj9tZvqaXnXIursPjC1CRLBcT2o5bkHmA==}
 
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
@@ -1943,7 +1943,7 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  tegami@1.5.1:
+  tegami@1.7.0:
     dependencies:
       '@clack/prompts': 1.9.0
       '@rainbowatcher/toml-edit-js': 0.6.5
