@@ -23,6 +23,24 @@ const paper = tegami({
 })
 ```
 
+If the npm and JSR names differ, group them with `syncBump` and `syncChangelog` to share one `CHANGELOG.md` entry.
+
+```ts
+const paper = tegami({
+  plugins: [jsr()],
+  groups: {
+    foo: {
+      syncBump: true,
+      syncChangelog: true,
+    },
+  },
+  packages: {
+    foo: { group: 'foo' },
+    '@scope/foo': { group: 'foo' },
+  },
+})
+```
+
 ## Options
 
 | Option           | Default         | Description                                                                                                      |
